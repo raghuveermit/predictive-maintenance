@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ─────────────────────────────────────────────
+  # Job 1: Lint + Layer Check + Tests
+  # ─────────────────────────────────────────────
+  test:
+    name: Lint, Layer Check & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install \
+            pytest pytest-cov ruff \
+            pandas==2.2.2 numpy==1.26.4 \
+            scikit-learn==1.4.2 xgboost==2.0.3 \
+            great-expectations==0.18.15 \
+            optuna==3.6.1 mlflow==2.13.0 \
+            sqlalchemy==2.0.30 psycopg2-binary==2.9.9 \
+            python-dotenv==1.0.1 scipy==1.13.0 \
+            import-linter
+
+      - name: Ruff lint
+        run: ruff check airflow/ ml/ dashboard/ tests/ --config linting/ruff.toml
+
+      - name: Ruff format check
+        run: ruff format --check airflow/ ml/ dashboard/ tests/ --config linting/ruff.toml
+
+      - name: Check dependency layers (ADR-004)
+        run: python linting/check-layers.py
+
+      - name: Check module boundaries (ADR-005)
+        run: lint-imports --config linting/.importlinter
+
+      - name: Run tests
+        env:
+          DB_URL: "postgresql://postgres:test@localhost:5432/test"
+          MLFLOW_TRACKING_URI: "./mlruns"
+          STREAM_BATCH_SIZE: "200"
+          RUL_ALERT_THRESHOLD: "30"
+          FAILURE_PROB_THRESHOLD: "0.70"
+          DRIFT_THRESHOLD: "0.05"
+          DRIFT_N_WINDOWS: "3"
+          MAX_MODEL_VERSIONS: "5"
+          OPTUNA_N_TRIALS: "2"
+        run: pytest tests/ -v --cov=airflow/dags --cov=ml --cov-report=xml
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage.xml
+        continue-on-error: true
+
+      - name: Run entropy scan (informational)
+        run: python scripts/entropy-scan.py
+        continue-on-error: true  # entropy doesn't block CI — it's informational
+
+  # ─────────────────────────────────────────────
+  # Job 2: dbt SQL Parse
+  # ─────────────────────────────────────────────
+  dbt-parse:
+    name: dbt SQL Parse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dbt
+        run: pip install dbt-core==1.8.0 dbt-postgres==1.8.0
+
+      - name: dbt parse (validates SQL syntax without DB connection)
+        working-directory: dbt
+        env:
+          SUPABASE_DB_HOST: localhost
+          SUPABASE_DB_PASSWORD: dummy
+          SUPABASE_DB_USER: postgres
+          SUPABASE_DB_NAME: postgres
+        run: dbt parse --profiles-dir . --project-dir . --profile predictive_maintenance
+
+  # ─────────────────────────────────────────────
+  # Job 3: Docker Build (catches dependency errors early)
+  # Runs only after test and dbt-parse both pass
+  # ─────────────────────────────────────────────
+  docker-build:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+    needs: [test, dbt-parse]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build Airflow Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./airflow
+          push: false
+          tags: pm-airflow:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
