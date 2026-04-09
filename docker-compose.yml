@@ -1,0 +1,171 @@
+
+# Build configuration (shared across services)
+x-airflow-build: &airflow-build
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+    cache_from:
+      - type: local
+        src: /tmp/.buildx-cache
+    cache_to:
+      - type: local
+        dest: /tmp/.buildx-cache
+
+x-airflow-image: &airflow-image
+  image: pm-airflow:latest
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: pm-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-volume:/var/lib/postgresql/data
+    networks:
+      - pm-net
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mlflow:
+    build:
+      context: ./mlflow
+      dockerfile: Dockerfile
+    image: predictive-maintenance-mlflow:2.13.0
+    container_name: pm-mlflow
+    working_dir: /mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-artifacts:/mlflow
+    networks:
+      - pm-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/', timeout=2)"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow-init:
+    <<: *airflow-build
+    <<: *airflow-image
+    container_name: pm-airflow-init
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
+      AIRFLOW_HOME: /opt/airflow
+    networks:
+      - pm-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: bash -c "airflow db migrate && airflow users create --firstname admin --lastname admin --email admin@example.com --username airflow --password airflow --role Admin"
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-build
+    <<: *airflow-image
+    container_name: pm-airflow-webserver
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
+      AIRFLOW_HOME: /opt/airflow
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      DB_URL: ${DB_URL}
+      SUPABASE_DB_HOST: ${SUPABASE_DB_HOST}
+      SUPABASE_DB_USER: ${SUPABASE_DB_USER}
+      SUPABASE_DB_PASSWORD: ${SUPABASE_DB_PASSWORD}
+      SUPABASE_DB_NAME: ${SUPABASE_DB_NAME}
+      STREAM_BATCH_SIZE: ${STREAM_BATCH_SIZE}
+      STREAM_DATASET: ${STREAM_DATASET}
+      RUL_ALERT_THRESHOLD: ${RUL_ALERT_THRESHOLD}
+      FAILURE_PROB_THRESHOLD: ${FAILURE_PROB_THRESHOLD}
+      DRIFT_THRESHOLD: ${DRIFT_THRESHOLD}
+      DRIFT_N_WINDOWS: ${DRIFT_N_WINDOWS}
+      MAX_MODEL_VERSIONS: ${MAX_MODEL_VERSIONS}
+      OPTUNA_N_TRIALS: ${OPTUNA_N_TRIALS}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow:/opt/airflow
+      - ./dbt:/opt/airflow/dbt
+      - mlflow-artifacts:/opt/airflow/mlruns
+      - ./ml:/opt/airflow/ml
+      - ./data:/opt/airflow/data:ro
+    networks:
+      - pm-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    command: webserver
+
+  airflow-scheduler:
+    <<: *airflow-build
+    <<: *airflow-image
+    container_name: pm-airflow-scheduler
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
+      AIRFLOW_HOME: /opt/airflow
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      DB_URL: ${DB_URL}
+      SUPABASE_DB_HOST: ${SUPABASE_DB_HOST}
+      SUPABASE_DB_USER: ${SUPABASE_DB_USER}
+      SUPABASE_DB_PASSWORD: ${SUPABASE_DB_PASSWORD}
+      SUPABASE_DB_NAME: ${SUPABASE_DB_NAME}
+      STREAM_BATCH_SIZE: ${STREAM_BATCH_SIZE}
+      STREAM_DATASET: ${STREAM_DATASET}
+      RUL_ALERT_THRESHOLD: ${RUL_ALERT_THRESHOLD}
+      FAILURE_PROB_THRESHOLD: ${FAILURE_PROB_THRESHOLD}
+      DRIFT_THRESHOLD: ${DRIFT_THRESHOLD}
+      DRIFT_N_WINDOWS: ${DRIFT_N_WINDOWS}
+      MAX_MODEL_VERSIONS: ${MAX_MODEL_VERSIONS}
+      OPTUNA_N_TRIALS: ${OPTUNA_N_TRIALS}
+    volumes:
+      - ./airflow:/opt/airflow
+      - ./dbt:/opt/airflow/dbt
+      - mlflow-artifacts:/opt/airflow/mlruns
+      - ./ml:/opt/airflow/ml
+      - ./data:/opt/airflow/data:ro
+    networks:
+      - pm-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    command: scheduler
+
+volumes:
+  postgres-volume:
+  mlflow-artifacts:
+
+networks:
+  pm-net:
+    driver: bridge

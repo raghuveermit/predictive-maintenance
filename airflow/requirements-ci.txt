@@ -1,0 +1,13 @@
+# CI-ONLY Development Dependencies
+# These are only needed for testing, linting, and CI tasks
+# NOT included in production Airflow image
+
+pytest==7.4.4
+pytest-cov==4.1.0
+coverage==7.4.1
+ruff==0.3.7
+import-linter==2.8
+black==24.1.1
+
+# Inherited from production requirements (via -r)
+-r airflow/requirements.txt

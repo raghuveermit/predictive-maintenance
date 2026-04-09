@@ -1,0 +1,29 @@
+# Core Airflow providers
+apache-airflow-providers-postgres==21.3.0
+apache-airflow-providers-http==4.10.0
+
+# Database
+psycopg2-binary==2.9.9
+sqlalchemy==2.0.23
+python-dotenv==1.0.0
+
+# Data Pipeline & Transformation
+dbt-core==1.8.0
+dbt-postgres==1.8.0
+
+# ML Training & Experiment Tracking
+mlflow==2.13.0
+optuna==3.6.0
+optuna-integration[mlflow]==0.0.6  # Hyperparameter tuning with MLflow logging
+scikit-learn==1.4.1  # RandomForest, Ridge regression base models
+xgboost-cpu==2.0.3  # CPU-only XGBoost variant; use xgboost if GPU available
+
+# Data Quality & Drift Monitoring
+great-expectations==0.18.15
+evidently==0.4.30
+scipy==1.13.0
+
+# Numerical computing
+numpy==1.24.3
+pandas==2.1.4
+# Note: python-dateutil is a transitive dep of pandas; keeping for explicit clarity
