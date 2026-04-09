@@ -1,0 +1,110 @@
+version: 2
+
+sources:
+  - name: pm
+    description: Predictive Maintenance data sources in Supabase PostgreSQL
+    database: postgres
+    schema: public
+    meta:
+      owner: data-team
+      tags: [raw, cmapss]
+    tables:
+      - name: raw_sensor_data
+        description: Raw ingested sensor data from NASA CMAPSS turbofan engines
+        meta:
+          contains_pii: false
+        columns:
+          - name: id
+            description: Primary key
+            tests:
+              - unique
+              - not_null
+          - name: engine_id
+            description: Turbofan engine identifier (1-100 for FD001)
+            tests:
+              - not_null
+          - name: cycle
+            description: Operating cycle number
+            tests:
+              - not_null
+          - name: op_setting_1
+            description: Operating setting 1 (throttle resolver angle)
+          - name: op_setting_2
+            description: Operating setting 2 (mach number)
+          - name: op_setting_3
+            description: Operating setting 3 (altitude ft)
+          - name: sensor_2
+            description: Total temperature at fan inlet
+          - name: sensor_3
+            description: Total temperature at LPC outlet
+          - name: sensor_4
+            description: Total temperature at HPC outlet
+          - name: sensor_7
+            description: Static temperature at HPC outlet
+          - name: sensor_8
+            description: Total temperature at LPT outlet
+          - name: sensor_9
+            description: Pressure ratio across the fan
+          - name: sensor_11
+            description: Corrected fan speed
+          - name: sensor_12
+            description: Corrected core speed
+          - name: sensor_13
+            description: Bypass ratio
+          - name: sensor_14
+            description: Burner fuel flow rate / PS30
+          - name: sensor_15
+            description: Physical fan speed
+          - name: sensor_17
+            description: Physical core speed
+          - name: sensor_20
+            description: Engine pressure ratio
+          - name: sensor_21
+            description: Static pressure at HPC outlet
+          - name: ingested_at
+            description: Timestamp when data was ingested
+            tests:
+              - not_null
+        columns:
+          - name: id
+            description: "Primary key"
+          - name: engine_id
+            description: "Engine identifier"
+          - name: cycle
+            description: "Operating cycle"
+          - name: op_setting_1
+            description: "Operating setting 1"
+          - name: op_setting_2
+            description: "Operating setting 2"
+          - name: op_setting_3
+            description: "Operating setting 3"
+          - name: sensor_2
+            description: "Sensor 2 reading"
+          - name: sensor_3
+            description: "Sensor 3 reading"
+          - name: sensor_4
+            description: "Sensor 4 reading"
+          - name: sensor_7
+            description: "Sensor 7 reading"
+          - name: sensor_8
+            description: "Sensor 8 reading"
+          - name: sensor_9
+            description: "Sensor 9 reading"
+          - name: sensor_11
+            description: "Sensor 11 reading"
+          - name: sensor_12
+            description: "Sensor 12 reading"
+          - name: sensor_13
+            description: "Sensor 13 reading"
+          - name: sensor_14
+            description: "Sensor 14 reading"
+          - name: sensor_15
+            description: "Sensor 15 reading"
+          - name: sensor_17
+            description: "Sensor 17 reading"
+          - name: sensor_20
+            description: "Sensor 20 reading"
+          - name: sensor_21
+            description: "Sensor 21 reading"
+          - name: ingested_at
+            description: "Timestamp when data was ingested"

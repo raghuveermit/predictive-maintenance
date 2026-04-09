@@ -1,6 +1,8 @@
 # Multi-stage build: Stage 1 (builder) — compile dependencies
 FROM apache/airflow:2.9.0-python3.11 AS builder
 
+WORKDIR /tmp
+
 USER root
 
 # LAYER 1: System dependencies (apt packages)
@@ -24,6 +26,8 @@ RUN pip install --no-cache-dir --default-timeout=120 --retries 5 \
 # Stage 2 (runtime) — minimal final image
 FROM apache/airflow:2.9.0-python3.11
 
+WORKDIR /opt/airflow
+
 USER root
 
 # Install only runtime dependencies (no build tools)
@@ -41,5 +45,9 @@ ENV PATH="/opt/venv/bin:$PATH"
 ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8080 8793
+
+# Health check to verify Airflow can start
+HEALTHCHECK --interval=15s --timeout=5s --retries=3 \
+    CMD airflow info || exit 1
 
 ENTRYPOINT ["airflow"]
