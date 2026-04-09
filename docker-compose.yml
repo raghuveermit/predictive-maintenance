@@ -1,17 +1,9 @@
 
 # Build configuration (shared across services)
-x-airflow-build: &airflow-build
+x-airflow-common: &airflow-common
   build:
     context: .
     dockerfile: airflow/Dockerfile
-    cache_from:
-      - type: local
-        src: /tmp/.buildx-cache
-    cache_to:
-      - type: local
-        dest: /tmp/.buildx-cache
-
-x-airflow-image: &airflow-image
   image: pm-airflow:latest
 
 services:
@@ -58,8 +50,7 @@ services:
         condition: service_healthy
 
   airflow-init:
-    <<: *airflow-build
-    <<: *airflow-image
+    <<: *airflow-common
     container_name: pm-airflow-init
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -77,8 +68,7 @@ services:
     restart: "no"
 
   airflow-webserver:
-    <<: *airflow-build
-    <<: *airflow-image
+    <<: *airflow-common
     container_name: pm-airflow-webserver
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -121,8 +111,7 @@ services:
     command: webserver
 
   airflow-scheduler:
-    <<: *airflow-build
-    <<: *airflow-image
+    <<: *airflow-common
     container_name: pm-airflow-scheduler
     environment:
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
