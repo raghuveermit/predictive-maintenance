@@ -34,16 +34,15 @@ def load_training_data() -> tuple[list[tuple], list[str]]:
     # Try database first
     try:
         logger.info("Attempting to load engineered features from database...")
+        feature_cols = generate_feature_column_names()
         results = db.execute_query(
-            "SELECT * FROM engineered_features ef "
-            "WHERE ef.engine_id IS NOT NULL "
-            "ORDER BY ef.engine_id, ef.cycle ASC"
+            "SELECT engine_id, {}, rul FROM engineered_features "
+            "WHERE engine_id IS NOT NULL "
+            "ORDER BY engine_id, cycle ASC".format(", ".join(feature_cols))
         )
 
         if results and len(results) > 0:
             # Build feature column names expected from database
-            feature_cols = generate_feature_column_names()
-
             # Validate that results structure matches expectations
             # Database path should also return: [unit_number, feat1, ..., feat105, rul]
             logger.info(

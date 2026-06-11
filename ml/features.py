@@ -1,4 +1,3 @@
-"""Feature engineering module."""
 
 import numpy as np
 import pandas as pd
@@ -40,14 +39,7 @@ class FeatureEngineer:
         self.feature_names: list[str] = []
 
     def fit(self, X: pd.DataFrame) -> "FeatureEngineer":
-        """Fit feature statistics on training data.
-
-        Args:
-            X: Training features dataframe (standardized sensor name columns).
-
-        Returns:
-            Self for chaining.
-        """
+        
         for sensor in self.FEATURE_SENSORS:
             if sensor in X.columns:
                 self.sensor_stats[sensor] = (X[sensor].mean(), X[sensor].std())
@@ -78,12 +70,12 @@ class FeatureEngineer:
 
             # 1. Rolling mean (window=5, min_periods=1)
             rolling_mean = sensor_series.rolling(5, min_periods=1).mean().values
-            features_dict[f"sensor_{sensor_id}_rolling_mean_5"] = rolling_mean
+            features_dict[f"sensor_{sensor_id}_rolling_mean_5"] = rolling_mean # type: ignore
 
             # 2. Rolling std (window=10, min_periods=1)
             # std can be NaN on first observation - fill with 0
             rolling_std = sensor_series.rolling(10, min_periods=1).std().values
-            rolling_std = np.nan_to_num(rolling_std, nan=0.0)
+            rolling_std = np.nan_to_num(rolling_std, nan=0.0) # type: ignore
             features_dict[f"sensor_{sensor_id}_rolling_std_10"] = rolling_std
 
             # 3. Rolling min (window=15, min_periods=1)

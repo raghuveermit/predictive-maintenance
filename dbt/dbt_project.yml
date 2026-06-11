@@ -1,23 +1,19 @@
-# Name your project! Project names should contain only lowercase characters
-# and underscores. A good package name should reflect your organization's
-# name or the intended use of these models
 name: "predictive_maintenance"
 version: "1.0.0"
 config-version: 2
 
-# This setting configures which "profile" dbt uses for this project.
 profile: "predictive-maintenance"
 
-# These configurations specify where dbt should look for different types of files.
-model-paths: ["models"]
-analysis-paths: ["analyses"]
-test-paths: ["tests"]
-data-paths: ["data"]
-macro-paths: ["macros"]
-snapshot-paths: ["snapshots"]
+model-paths: [ "models" ]
+analysis-paths: [ "analyses" ]
+test-paths: [ "tests" ]
+seed-paths: [ "data" ]
+macro-paths: [ "macros" ]
+snapshot-paths: [ "snapshots" ]
 
-target-path: "target" # directory which will store compiled SQL files
-clean-targets: # directories to be removed by `dbt clean`
+target-path: "target"
+clean-targets:
+
   - "target"
   - "dbt_modules"
   - "logs"
@@ -31,10 +27,9 @@ models:
       materialized: table
       schema: public
 
-# project-wide dbt variables referenced in models (e.g., {{ var('rul_max') }})
 vars:
-  low_variance_sensors: [1, 5, 6, 10, 16, 18, 19]
-  feature_sensor_ids: [2, 4, 7, 11, 12, 14]
+  low_variance_sensors: [ 1, 5, 18, 19, 20, 21 ]
+  feature_sensor_ids: [ 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 ]
   rul_max: 125
   drift_n_windows: 3
   stream_batch_size: 200

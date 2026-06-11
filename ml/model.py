@@ -1,5 +1,3 @@
-"""Model training and saving module."""
-
 import pickle
 from pathlib import Path
 
@@ -92,7 +90,8 @@ def train_and_save_models(
     failure_model = VotingClassifier(
         [
             ("rf", RandomForestClassifier(n_estimators=100, random_state=42)),
-        ]
+        ],
+        voting="soft",
     )
     failure_model.fit(X_train, y_failure_train)
     logger.info("Failure ensemble training complete")

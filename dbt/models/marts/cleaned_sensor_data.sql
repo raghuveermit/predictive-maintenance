@@ -44,15 +44,15 @@ WITH percentiles AS (
 ),
 max_cycles AS (
     SELECT
-        unit_number,
+        unit_number AS engine_id,
         MAX(time_in_cycles) AS max_cycle
     FROM {{ ref('stg_raw_sensor_data') }}
     GROUP BY unit_number
 )
 SELECT
     stg.id,
-    stg.unit_number,
-    stg.time_in_cycles,
+    stg.unit_number AS engine_id,
+    stg.time_in_cycles AS cycle,
     LEAST(mc.max_cycle - stg.time_in_cycles, {{ var('rul_max') }}) AS rul,
     (stg.time_in_cycles::FLOAT / mc.max_cycle::FLOAT) AS cycle_norm,
     GREATEST(p.p01_T24, LEAST(p.p99_T24, stg.T24)) AS T24,
@@ -73,4 +73,4 @@ SELECT
     stg.ingested_at
 FROM {{ ref('stg_raw_sensor_data') }} stg
 CROSS JOIN percentiles p
-JOIN max_cycles mc ON stg.unit_number = mc.unit_number
+JOIN max_cycles mc ON stg.unit_number = mc.engine_id

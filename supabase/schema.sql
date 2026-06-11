@@ -22,18 +22,25 @@ CREATE TABLE raw_sensor_data (
     op_setting_1 FLOAT,
     op_setting_2 FLOAT,
     op_setting_3 FLOAT,
+    sensor_1 FLOAT,
     sensor_2 FLOAT,
     sensor_3 FLOAT,
     sensor_4 FLOAT,
+    sensor_5 FLOAT,
+    sensor_6 FLOAT,
     sensor_7 FLOAT,
     sensor_8 FLOAT,
     sensor_9 FLOAT,
+    sensor_10 FLOAT,
     sensor_11 FLOAT,
     sensor_12 FLOAT,
     sensor_13 FLOAT,
     sensor_14 FLOAT,
     sensor_15 FLOAT,
+    sensor_16 FLOAT,
     sensor_17 FLOAT,
+    sensor_18 FLOAT,
+    sensor_19 FLOAT,
     sensor_20 FLOAT,
     sensor_21 FLOAT,
     ingested_at TIMESTAMPTZ DEFAULT NOW()
@@ -47,6 +54,7 @@ CREATE INDEX idx_raw_ingested ON raw_sensor_data(ingested_at DESC);
 
 CREATE TABLE predictions (
     id BIGSERIAL PRIMARY KEY,
+    feature_id BIGINT NOT NULL,
     engine_id INTEGER NOT NULL,
     cycle INTEGER NOT NULL,
     rul_predicted FLOAT NOT NULL,
@@ -57,6 +65,7 @@ CREATE TABLE predictions (
 );
 
 CREATE INDEX idx_pred_engine_time ON predictions(engine_id, predicted_at DESC);
+CREATE INDEX idx_pred_feature_id ON predictions(feature_id);
 CREATE INDEX idx_pred_risk_level ON predictions(risk_level, predicted_at DESC);
 
 -- alerts (System and engine-level alerts)

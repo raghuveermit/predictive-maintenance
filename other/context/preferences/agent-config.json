@@ -1,0 +1,91 @@
+{
+  "version": "1.0.0",
+  "last_compacted": "2025-01",
+  "project": "predictive-maintenance-pipeline",
+
+  "code_style": {
+    "line_length": 100,
+    "python_version": "3.11",
+    "formatter": "ruff",
+    "quote_style": "double",
+    "docstring_style": "google",
+    "type_annotations": "required_on_all_public_functions",
+    "no_print_statements": true,
+    "logger_function": "get_logger from airflow/dags/utils/logger.py"
+  },
+
+  "naming_conventions": {
+    "python_files": "snake_case",
+    "sql_files": "snake_case",
+    "markdown_docs": "UPPER-CASE for root, kebab-case for nested",
+    "config_files": "kebab-case",
+    "env_vars": "SCREAMING_SNAKE_CASE",
+    "dbt_models": "snake_case, prefix with stg_ for staging",
+    "airflow_task_ids": "snake_case",
+    "mlflow_experiments": "kebab-case (predictive-maintenance)",
+    "mlflow_run_names": "snake_case with version tag (xgb-v1-baseline)"
+  },
+
+  "dependency_layer_enforcement": {
+    "enabled": true,
+    "layers": {
+      "0_types": "airflow/dags/utils/types.py",
+      "1_config": "airflow/dags/utils/config.py",
+      "2_services": ["airflow/dags/utils/db.py", "airflow/dags/utils/logger.py"],
+      "3_orchestration": ["ml/train.py", "ml/retrain.py", "airflow/dags/main_pipeline.py"],
+      "4_ui": ["dashboard/app.py"]
+    },
+    "violation_action": "CI fail + ruff error"
+  },
+
+  "agent_behavior": {
+    "always_read_context_index_first": true,
+    "document_all_decisions_as_adr": true,
+    "update_index_after_new_adr": true,
+    "compact_chat_after_n_exchanges": 10,
+    "never_guess_env_vars": true,
+    "never_use_print": true,
+    "always_add_type_annotations": true,
+    "prefer_dataclasses_over_dicts": true,
+    "prefer_explicit_over_implicit": true
+  },
+
+  "evidently_ai": {
+    "status": "REINTEGRATED",
+    "version": "0.4.30",
+    "api_style": "v0.4.x (NOT v0.5+)",
+    "run_in_ci": false,
+    "reports": ["DataDriftPreset", "RegressionPreset"],
+    "output_dir": "mlruns/evidently_reports/{dag_run_id}/"
+  },
+
+  "mlflow": {
+    "experiment_name": "predictive-maintenance",
+    "tracking_uri_docker": "http://mlflow:5000",
+    "tracking_uri_local": "./mlruns",
+    "model_registry_names": {
+      "regressor": "rul-predictor",
+      "classifier": "failure-classifier"
+    }
+  },
+
+  "airflow_variables": {
+    "active_model_version": "xgb-v1",
+    "stream_offset": "0",
+    "retrain_requested": "false",
+    "consecutive_drift_windows": "0"
+  },
+
+  "compacted_decisions": [
+    "Use direct connection port 5432 for Supabase (NOT pooler 6543)",
+    "MLflow and Airflow share a named Docker volume for artifacts",
+    "train.py runs locally before Docker; uses MLFLOW_TRACKING_URI=./mlruns",
+    "dbt never uses --full-refresh in DAG (preserves historical rows)",
+    "Evidently is for reports only; scipy KS test owns the retrain trigger",
+    "Low-variance sensors 1,5,6,10,16,18,19 dropped in both dbt staging and train.py",
+    "RUL is capped at 125 (CMAPSS piecewise linear convention)",
+    "Engine-based train/test split to prevent data leakage",
+    "pkl bundle format: {model, scaler, features}",
+    "All task functions must call get_logger() at top — no print() or bare logging"
+  ]
+}

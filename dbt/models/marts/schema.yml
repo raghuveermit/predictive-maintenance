@@ -2,10 +2,11 @@ version: 2
 
 models:
   - name: cleaned_sensor_data
-    description: Cleaned sensor data with outlier removal (p01/p99 clipping), RUL calculation, and cycle normalization
+    description: Cleaned sensor data with outlier removal (p01/p99 clipping), RUL
+      calculation, and cycle normalization
     meta:
       owner: data-team
-      tags: [marts, cleaned-data]
+      tags: [ marts, cleaned-data ]
     columns:
       - name: id
         description: Unique record identifier
@@ -17,95 +18,91 @@ models:
         tests:
           - not_null
           - relationships:
-              to: source('pm', 'raw_sensor_data')
-              field: engine_id
+              arguments:
+                to: source('pm', 'raw_sensor_data')
+                field: engine_id
       - name: cycle
         description: Operating cycle number for the engine
         tests:
           - not_null
           - accepted_range:
-              min_value: 1
-              max_value: 500
-      - name: op_setting_1
-        description: Operating setting 1 (throttle resolver angle %)
-        tests:
-          - not_null
-      - name: op_setting_2
-        description: Operating setting 2 (static pressure)
-        tests:
-          - not_null
-      - name: op_setting_3
-        description: Operating setting 3 (total temperature at fan inlet)
-        tests:
-          - not_null
+              arguments:
+                min_value: 1
+                max_value: 500
       - name: rul
         description: Remaining Useful Life in cycles (capped at 125 per CMAPSS convention)
         tests:
           - not_null
           - accepted_range:
-              min_value: 0
-              max_value: 125
+              arguments:
+                min_value: 0
+                max_value: 125
       - name: cycle_norm
         description: Normalized cycle (0.0-1.0 scale; cycle / max_cycle_per_engine)
         tests:
           - not_null
           - accepted_range:
-              min_value: 0.0
-              max_value: 1.0
-      - name: sensor_2
-        description: High-pressure compressor outlet pressure (PSI, p01/p99 clipped)
+              arguments:
+                min_value: 0.0
+                max_value: 1.0
+      - name: T24
+        description: Total temperature at fan inlet (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_3
-        description: Low-pressure compressor outlet pressure (PSI, p01/p99 clipped)
+      - name: T30
+        description: Total temperature at LPC outlet (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_4
-        description: High-pressure compressor outlet temperature (°F, p01/p99 clipped)
+      - name: T50
+        description: Total temperature at HPC outlet (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_7
-        description: Low-pressure turbine outlet pressure (PSI, p01/p99 clipped)
+      - name: P15
+        description: Physical fan speed (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_8
-        description: Physical fan speed (RPM, p01/p99 clipped)
+      - name: P30
+        description: Corrected fan speed (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_9
-        description: Physical core speed (RPM, p01/p99 clipped)
+      - name: Nf
+        description: Corrected core speed (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_11
-        description: Static pressure at high-pressure compressor outlet (PSI, p01/p99 clipped)
+      - name: Nc
+        description: Bypass ratio (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_12
-        description: Fuel flow (power on idle, p01/p99 clipped)
+      - name: Ps30
+        description: Burner fuel flow rate / PS30 (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_13
-        description: Planned Maintenance Bleed (PSI, p01/p99 clipped)
+      - name: phi
+        description: Pressure ratio across the fan (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_14
-        description: Vibration High-pressure compressor (inches, p01/p99 clipped)
+      - name: NRf
+        description: Physical core speed (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_15
-        description: Vibration Low-pressure compressor (inches, p01/p99 clipped)
+      - name: NRc
+        description: Physical core speed (corrected, p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_17
-        description: Vibration Engine mount (peak acceleration, p01/p99 clipped)
+      - name: BPR
+        description: Bypass ratio (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_20
-        description: Throttle resolver angle (%, p01/p99 clipped)
+      - name: htBleed
+        description: Engine pressure ratio (p01/p99 clipped)
         tests:
           - not_null
-      - name: sensor_21
-        description: Damp pressure (PSI, p01/p99 clipped)
+      - name: W31
+        description: Splitter exit flow (p01/p99 clipped)
+        tests:
+          - not_null
+      - name: W32
+        description: Bypass duct exit flow (p01/p99 clipped)
         tests:
           - not_null
       - name: ingested_at
@@ -114,11 +111,17 @@ models:
           - not_null
 
   - name: engineered_features
-    description: ML-ready feature matrix with 42 engineered features (6 sensors × 7 features each)
+    description: ML-ready feature matrix with 105 engineered features (15 sensors ×
+      7 features each)
     meta:
       owner: data-team
-      tags: [marts, features, ml-ready]
+      tags: [ marts, features, ml-ready ]
     columns:
+      - name: id
+        description: Unique row identifier (auto-generated by row number)
+        tests:
+          - unique
+          - not_null
       - name: engine_id
         description: Turbofan engine identifier
         tests:
@@ -132,181 +135,183 @@ models:
         tests:
           - not_null
           - accepted_range:
-              min_value: 0
-              max_value: 125
+              arguments:
+                min_value: 0
+                max_value: 125
       - name: cycle_norm
         description: Normalized cycle (0.0-1.0)
         tests:
           - not_null
           - accepted_range:
-              min_value: 0.0
-              max_value: 1.0
-      - name: sensor_2_roll_mean
-        description: Sensor 2 rolling mean (10-cycle window)
+              arguments:
+                min_value: 0.0
+                max_value: 1.0
+      - name: sensor_t24_rolling_mean_5
+        description: T24 rolling mean (5-cycle window)
         tests:
           - not_null
-      - name: sensor_2_roll_std
-        description: Sensor 2 rolling standard deviation (10-cycle window)
+      - name: sensor_t24_rolling_std_10
+        description: T24 rolling standard deviation (10-cycle window)
         tests:
           - not_null
-      - name: sensor_2_roll_min
-        description: Sensor 2 rolling minimum (10-cycle window)
+      - name: sensor_t24_rolling_min_15
+        description: T24 rolling minimum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_2_roll_max
-        description: Sensor 2 rolling maximum (10-cycle window)
+      - name: sensor_t24_rolling_max_15
+        description: T24 rolling maximum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_2_roc
-        description: Sensor 2 rate of change (cycle-to-cycle difference)
+      - name: sensor_t24_roc
+        description: T24 rate of change (cycle-to-cycle difference)
         tests:
           - not_null
-      - name: sensor_2_cum_mean
-        description: Sensor 2 cumulative mean (from first cycle)
+      - name: sensor_t24_cumsum_norm
+        description: T24 cumulative sum normalized (from first cycle)
         tests:
           - not_null
-      - name: sensor_2_ewma
-        description: Sensor 2 exponential weighted moving average (α=0.33 over 5 lags)
+      - name: sensor_t24_ewm
+        description: T24 exponential weighted moving average (α=0.33 over 5 lags)
         tests:
           - not_null
-      - name: sensor_4_roll_mean
-        description: Sensor 4 rolling mean (10-cycle window)
+      - name: sensor_t30_rolling_mean_5
+        description: T30 rolling mean (5-cycle window)
         tests:
           - not_null
-      - name: sensor_4_roll_std
-        description: Sensor 4 rolling standard deviation (10-cycle window)
+      - name: sensor_t30_rolling_std_10
+        description: T30 rolling standard deviation (10-cycle window)
         tests:
           - not_null
-      - name: sensor_4_roll_min
-        description: Sensor 4 rolling minimum (10-cycle window)
+      - name: sensor_t30_rolling_min_15
+        description: T30 rolling minimum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_4_roll_max
-        description: Sensor 4 rolling maximum (10-cycle window)
+      - name: sensor_t30_rolling_max_15
+        description: T30 rolling maximum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_4_roc
-        description: Sensor 4 rate of change (cycle-to-cycle difference)
+      - name: sensor_t30_roc
+        description: T30 rate of change (cycle-to-cycle difference)
         tests:
           - not_null
-      - name: sensor_4_cum_mean
-        description: Sensor 4 cumulative mean (from first cycle)
+      - name: sensor_t30_cumsum_norm
+        description: T30 cumulative sum normalized (from first cycle)
         tests:
           - not_null
-      - name: sensor_4_ewma
-        description: Sensor 4 exponential weighted moving average (α=0.33 over 5 lags)
+      - name: sensor_t30_ewm
+        description: T30 exponential weighted moving average (α=0.33 over 5 lags)
         tests:
           - not_null
-      - name: sensor_7_roll_mean
-        description: Sensor 7 rolling mean (10-cycle window)
+      - name: sensor_t50_rolling_mean_5
+        description: T50 rolling mean (5-cycle window)
         tests:
           - not_null
-      - name: sensor_7_roll_std
-        description: Sensor 7 rolling standard deviation (10-cycle window)
+      - name: sensor_t50_rolling_std_10
+        description: T50 rolling standard deviation (10-cycle window)
         tests:
           - not_null
-      - name: sensor_7_roll_min
-        description: Sensor 7 rolling minimum (10-cycle window)
+      - name: sensor_t50_rolling_min_15
+        description: T50 rolling minimum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_7_roll_max
-        description: Sensor 7 rolling maximum (10-cycle window)
+      - name: sensor_t50_rolling_max_15
+        description: T50 rolling maximum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_7_roc
-        description: Sensor 7 rate of change (cycle-to-cycle difference)
+      - name: sensor_t50_roc
+        description: T50 rate of change (cycle-to-cycle difference)
         tests:
           - not_null
-      - name: sensor_7_cum_mean
-        description: Sensor 7 cumulative mean (from first cycle)
+      - name: sensor_t50_cumsum_norm
+        description: T50 cumulative sum normalized (from first cycle)
         tests:
           - not_null
-      - name: sensor_7_ewma
-        description: Sensor 7 exponential weighted moving average (α=0.33 over 5 lags)
+      - name: sensor_t50_ewm
+        description: T50 exponential weighted moving average (α=0.33 over 5 lags)
         tests:
           - not_null
-      - name: sensor_11_roll_mean
-        description: Sensor 11 rolling mean (10-cycle window)
+      - name: sensor_nf_rolling_mean_5
+        description: Nf rolling mean (5-cycle window)
         tests:
           - not_null
-      - name: sensor_11_roll_std
-        description: Sensor 11 rolling standard deviation (10-cycle window)
+      - name: sensor_nf_rolling_std_10
+        description: Nf rolling standard deviation (10-cycle window)
         tests:
           - not_null
-      - name: sensor_11_roll_min
-        description: Sensor 11 rolling minimum (10-cycle window)
+      - name: sensor_nf_rolling_min_15
+        description: Nf rolling minimum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_11_roll_max
-        description: Sensor 11 rolling maximum (10-cycle window)
+      - name: sensor_nf_rolling_max_15
+        description: Nf rolling maximum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_11_roc
-        description: Sensor 11 rate of change (cycle-to-cycle difference)
+      - name: sensor_nf_roc
+        description: Nf rate of change (cycle-to-cycle difference)
         tests:
           - not_null
-      - name: sensor_11_cum_mean
-        description: Sensor 11 cumulative mean (from first cycle)
+      - name: sensor_nf_cumsum_norm
+        description: Nf cumulative sum normalized (from first cycle)
         tests:
           - not_null
-      - name: sensor_11_ewma
-        description: Sensor 11 exponential weighted moving average (α=0.33 over 5 lags)
+      - name: sensor_nf_ewm
+        description: Nf exponential weighted moving average (α=0.33 over 5 lags)
         tests:
           - not_null
-      - name: sensor_12_roll_mean
-        description: Sensor 12 rolling mean (10-cycle window)
+      - name: sensor_nc_rolling_mean_5
+        description: Nc rolling mean (5-cycle window)
         tests:
           - not_null
-      - name: sensor_12_roll_std
-        description: Sensor 12 rolling standard deviation (10-cycle window)
+      - name: sensor_nc_rolling_std_10
+        description: Nc rolling standard deviation (10-cycle window)
         tests:
           - not_null
-      - name: sensor_12_roll_min
-        description: Sensor 12 rolling minimum (10-cycle window)
+      - name: sensor_nc_rolling_min_15
+        description: Nc rolling minimum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_12_roll_max
-        description: Sensor 12 rolling maximum (10-cycle window)
+      - name: sensor_nc_rolling_max_15
+        description: Nc rolling maximum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_12_roc
-        description: Sensor 12 rate of change (cycle-to-cycle difference)
+      - name: sensor_nc_roc
+        description: Nc rate of change (cycle-to-cycle difference)
         tests:
           - not_null
-      - name: sensor_12_cum_mean
-        description: Sensor 12 cumulative mean (from first cycle)
+      - name: sensor_nc_cumsum_norm
+        description: Nc cumulative sum normalized (from first cycle)
         tests:
           - not_null
-      - name: sensor_12_ewma
-        description: Sensor 12 exponential weighted moving average (α=0.33 over 5 lags)
+      - name: sensor_nc_ewm
+        description: Nc exponential weighted moving average (α=0.33 over 5 lags)
         tests:
           - not_null
-      - name: sensor_14_roll_mean
-        description: Sensor 14 rolling mean (10-cycle window)
+      - name: sensor_ps30_rolling_mean_5
+        description: Ps30 rolling mean (5-cycle window)
         tests:
           - not_null
-      - name: sensor_14_roll_std
-        description: Sensor 14 rolling standard deviation (10-cycle window)
+      - name: sensor_ps30_rolling_std_10
+        description: Ps30 rolling standard deviation (10-cycle window)
         tests:
           - not_null
-      - name: sensor_14_roll_min
-        description: Sensor 14 rolling minimum (10-cycle window)
+      - name: sensor_ps30_rolling_min_15
+        description: Ps30 rolling minimum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_14_roll_max
-        description: Sensor 14 rolling maximum (10-cycle window)
+      - name: sensor_ps30_rolling_max_15
+        description: Ps30 rolling maximum (15-cycle window)
         tests:
           - not_null
-      - name: sensor_14_roc
-        description: Sensor 14 rate of change (cycle-to-cycle difference)
+      - name: sensor_ps30_roc
+        description: Ps30 rate of change (cycle-to-cycle difference)
         tests:
           - not_null
-      - name: sensor_14_cum_mean
-        description: Sensor 14 cumulative mean (from first cycle)
+      - name: sensor_ps30_cumsum_norm
+        description: Ps30 cumulative sum normalized (from first cycle)
         tests:
           - not_null
-      - name: sensor_14_ewma
-        description: Sensor 14 exponential weighted moving average (α=0.33 over 5 lags)
+      - name: sensor_ps30_ewm
+        description: Ps30 exponential weighted moving average (α=0.33 over 5 lags)
         tests:
           - not_null
       - name: ingested_at

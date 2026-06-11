@@ -74,18 +74,18 @@ SENSOR_INDEX_TO_NAME: dict[int, str] = {
     21: "PCNfR_dmd",  # Fan speed demand corrected (drop - constant)
 }
 
+# LOW_VARIANCE_SENSORS will be excluded from FEATURE_SENSOR_IDS
+# Excludes: P2(1), T2(5), farB(18), epr(19), Nf_dmd(20), PCNfR_dmd(21)
 LOW_VARIANCE_SENSORS: tuple[int, ...] = (1, 5, 18, 19, 20, 21)
 
 ALL_SENSORS: tuple[int, ...] = tuple(range(1, 22))
 SELECTED_SENSORS: tuple[int, ...] = tuple(
     s for s in ALL_SENSORS if s not in LOW_VARIANCE_SENSORS
 )
+# SELECTED_SENSORS: (2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17)
+# Maps to: T24, T30, T50, P15, P30, Nf, Nc, Ps30, phi, NRf, NRc, BPR, htBleed, W31, W32
 FEATURE_SENSOR_IDS: tuple[str, ...] = tuple(
     SENSOR_INDEX_TO_NAME[s] for s in SELECTED_SENSORS
-)
-ALL_SENSORS: tuple[int, ...] = tuple(i for i in range(1, 22))
-SELECTED_SENSORS: tuple[int, ...] = tuple(
-    s for s in ALL_SENSORS if s not in LOW_VARIANCE_SENSORS
 )
 
 # RUL and failure configuration

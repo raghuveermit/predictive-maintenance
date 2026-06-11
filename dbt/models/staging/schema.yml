@@ -9,49 +9,43 @@ models:
         tests:
           - unique
           - not_null
-      - name: engine_id
+      - name: unit_number
         description: Engine identifier
         tests:
           - not_null
-      - name: cycle
+      - name: time_in_cycles
         description: Operating cycle
         tests:
           - not_null
-      - name: op_setting_1
-        description: Operating setting 1
-      - name: op_setting_2
-        description: Operating setting 2
-      - name: op_setting_3
-        description: Operating setting 3
-      - name: sensor_2
-        description: Temperature at fan inlet
-        tests:
-          - not_null
-      - name: sensor_3
-        description: Temperature at LPC outlet
-      - name: sensor_4
-        description: Temperature at HPC outlet
-      - name: sensor_7
-        description: Temperature at HPC outlet (static)
-      - name: sensor_8
-        description: Temperature at LPT outlet
-      - name: sensor_9
-        description: Pressure ratio across fan
-      - name: sensor_11
-        description: Corrected fan speed
-      - name: sensor_12
-        description: Corrected core speed
-      - name: sensor_13
-        description: Bypass ratio
-      - name: sensor_14
-        description: Burner fuel flow rate
-      - name: sensor_15
+      - name: T24
+        description: Total temperature at fan inlet
+      - name: T30
+        description: Total temperature at LPC outlet
+      - name: T50
+        description: Total temperature at HPC outlet
+      - name: P15
         description: Physical fan speed
-      - name: sensor_17
+      - name: P30
+        description: Corrected fan speed
+      - name: Nf
+        description: Corrected core speed
+      - name: Nc
+        description: Bypass ratio
+      - name: Ps30
+        description: Burner fuel flow rate / PS30
+      - name: phi
+        description: Pressure ratio across the fan
+      - name: NRf
         description: Physical core speed
-      - name: sensor_20
+      - name: NRc
+        description: Physical core speed (corrected)
+      - name: BPR
+        description: Bypass ratio
+      - name: htBleed
         description: Engine pressure ratio
-      - name: sensor_21
-        description: Static pressure at HPC outlet
+      - name: W31
+        description: Splitter exit flow
+      - name: W32
+        description: Bypass duct exit flow
       - name: ingested_at
         description: Ingestion timestamp

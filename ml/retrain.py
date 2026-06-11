@@ -74,24 +74,19 @@ class RetrainingOrchestrator:
             Tuple of (X_train, y_rul, y_failure, feature_cols) arrays.
         """
         # Query all engineered features with RUL
+        feature_cols = generate_feature_column_names()
         results = self.db.execute_query(
-            "SELECT * FROM engineered_features ef "
-            "JOIN rul ON ef.index = rul.index "
-            "WHERE ef.index IS NOT NULL"
+            "SELECT engine_id, {}, rul FROM engineered_features "
+            "WHERE engine_id IS NOT NULL "
+            "ORDER BY engine_id, cycle ASC".format(", ".join(feature_cols))
         )
 
         if not results:
             raise ValueError("No training data available in engineered_features")
 
-        # Use shared feature column generation from ml/features.py
-        feature_cols = generate_feature_column_names()
-
         # Extract feature columns from database results
-        # Assumes results format matches the SELECT query output
-        # WARNING: This assumes first N columns in query are engineered features
-        # in the same order as feature_cols, matching the SELECT order
         num_features = len(feature_cols)
-        X_train = np.array([row[:num_features] for row in results])
+        X_train = np.array([row[1 : 1 + num_features] for row in results])
         y_rul = np.array([min(row[-1], RUL_MAX) for row in results])
         y_failure = (y_rul <= RUL_ALERT_THRESHOLD).astype(int)
 

@@ -14,8 +14,8 @@ import pandas as pd
 import mlflow
 from airflow import DAG  # type: ignore
 from airflow.models import Variable  # type: ignore
-from airflow.operators.bash import BashOperator  # type: ignore
-from airflow.operators.python import (  # type: ignore
+from airflow.providers.standard.operators.bash import BashOperator  # type: ignore
+from airflow.providers.standard.operators.python import (  # type: ignore
     BranchPythonOperator,
     PythonOperator,
 )
@@ -35,6 +35,7 @@ from utils.types import (
     FAILURE_PROBABILITY_THRESHOLD,
     RUL_ALERT_THRESHOLD,
     RUL_MAX,
+    SELECTED_SENSORS,
     AlertNotification,
     RiskLevelEnum,
 )
@@ -53,7 +54,7 @@ dag = DAG(
     "main_pipeline",
     default_args=default_args,
     description="Predictive maintenance inference and monitoring pipeline",
-    schedule_interval="*/30 * * * *",
+    schedule="*/30 * * * *",
     start_date=datetime(2024, 1, 1, tzinfo=None),
     catchup=False,
     tags=["predictive-maintenance", "production"],
@@ -65,11 +66,11 @@ dag = DAG(
 
 
 def _simulate_stream(**context: dict) -> None:
-    """Ingest batch of sensor data from raw CSV file.
+    # """Ingest batch of sensor data from raw CSV file.
 
-    Reads STREAM_BATCH_SIZE rows starting from stream_offset Variable,
-    inserts into raw_sensor_data table, updates stream_offset for next run.
-    """
+    # Reads STREAM_BATCH_SIZE rows starting from stream_offset Variable,
+    # inserts into raw_sensor_data table, updates stream_offset for next run.
+    # """
     run_id = context["run_id"]
     log = get_logger(f"simulate_stream-{run_id}")
 
@@ -105,6 +106,18 @@ def _simulate_stream(**context: dict) -> None:
         batch = df.iloc[offset : offset + batch_size].copy()
         batch["ingested_at"] = pd.Timestamp.utcnow()
 
+        # Keep only the canonical selected sensors from types.py.
+        # Dropped (low-variance / constant): 1, 5, 18, 19, 20, 21
+        selected_sensor_indices = list(SELECTED_SENSORS)
+        sensor_cols = [f"sensor_{i}" for i in selected_sensor_indices]
+
+        keep_cols = (
+            ["engine_id", "cycle", "op_setting_1", "op_setting_2", "op_setting_3"]
+            + sensor_cols
+            + ["ingested_at"]
+        )
+        batch = batch[[col for col in keep_cols if col in batch.columns]]
+
         # Insert into database
         engine = DatabaseConnection.get_engine(db_config.db_url)
         with engine.begin() as conn:
@@ -134,7 +147,6 @@ def _simulate_stream(**context: dict) -> None:
 simulate_stream = PythonOperator(
     task_id="simulate_stream",
     python_callable=_simulate_stream,
-    provide_context=True,
     dag=dag,
 )
 
@@ -169,9 +181,11 @@ def _quality_check(**context: dict) -> None:
             return
 
         # Convert to DataFrame
+        from utils.types import FEATURE_SENSOR_IDS
+
         cols = (
             ["id", "engine_id", "cycle", "op_setting_1", "op_setting_2", "op_setting_3"]
-            + [f"sensor_{i}" for i in range(1, 22)]
+            + list(FEATURE_SENSOR_IDS)
             + ["ingested_at"]
         )
         df = pd.DataFrame(results, columns=cols)
@@ -194,7 +208,7 @@ def _quality_check(**context: dict) -> None:
             max_value=300,
         )
         validator.expect_column_values_to_not_be_null("engine_id")
-        validator.expect_column_values_to_not_be_null("sensor_2")
+        validator.expect_column_values_to_not_be_null("T24")
 
         # Run validation
         results_ge = validator.validate()
@@ -233,7 +247,6 @@ def _quality_check(**context: dict) -> None:
 quality_check = PythonOperator(
     task_id="quality_check",
     python_callable=_quality_check,
-    provide_context=True,
     dag=dag,
 )
 
@@ -283,7 +296,8 @@ def _predict(**context: dict) -> None:
     generate alerts, write predictions to database, log metrics to MLflow.
     """
     run_id = context["run_id"]
-    log = get_logger(f"predict-{run_id}")
+    task_instance = context["task_instance"]
+    log = task_instance.log
 
     db_config, mlflow_config, pipeline_config = load_config()
     db = DatabaseConnection(db_config.db_url)
@@ -314,21 +328,33 @@ def _predict(**context: dict) -> None:
             failure_bundle = pickle.load(f)
             failure_model = failure_bundle["model"]
 
-        # Query engineered features not yet predicted
-        max_index_query = db.execute_query("SELECT MAX(index) FROM predictions")
-        max_index = (max_index_query[0][0] or 0) if max_index_query else 0
+        # Get already-predicted (engine_id, cycle) pairs
+        predicted_pairs = db.execute_query("SELECT engine_id, cycle FROM predictions")
+        predicted_set = set((row[0], row[1]) for row in predicted_pairs)
 
+        # Fetch all engineered features
         results = db.execute_query(
-            "SELECT index, engine_id, cycle, {} FROM engineered_features "
-            "WHERE index > :max_index ORDER BY index LIMIT 2000".format(
-                ", ".join(feature_cols)
-            ),
-            {"max_index": max_index},
+            "SELECT engine_id, cycle, {} FROM engineered_features "
+            "ORDER BY engine_id, cycle LIMIT 2000".format(", ".join(feature_cols))
         )
+
+        # Filter out already-predicted rows
+        results = [row for row in results if (row[0], row[1]) not in predicted_set]
 
         if not results:
             log.info("No new data to predict on")
             return
+
+        pair_list = ", ".join(f"({row[0]}, {row[1]})" for row in results)
+        id_rows = (
+            db.execute_query(
+                "SELECT id, engine_id, cycle FROM engineered_features "
+                f"WHERE (engine_id, cycle) IN ({pair_list})"
+            )
+            if pair_list
+            else []
+        )
+        id_map = {(row[1], row[2]): row[0] for row in id_rows}
 
         log.info(f"Predicting on {len(results)} new samples")
 
@@ -337,10 +363,17 @@ def _predict(**context: dict) -> None:
         metadata = []
 
         for row in results:
-            idx, engine_id, cycle = row[:3]
-            features = np.array(row[3:], dtype=float)
+            engine_id, cycle = row[:2]
+            features = np.array(row[2:], dtype=float)
+            feature_id = id_map.get((engine_id, cycle))
+            if feature_id is None:
+                log.warning(
+                    "Skipping row missing engineered_features id: "
+                    f"engine_id={engine_id}, cycle={cycle}"
+                )
+                continue
             feature_data.append(features)
-            metadata.append((idx, engine_id, cycle))
+            metadata.append((feature_id, engine_id, cycle))
 
         X = np.array(feature_data)
         X_scaled = scaler.transform(X)
@@ -410,9 +443,9 @@ def _predict(**context: dict) -> None:
         # Bulk insert predictions
         insert_query = (
             "INSERT INTO predictions "
-            "(index, engine_id, cycle, rul_predicted, failure_probability, "
+            "(feature_id, engine_id, cycle, rul_predicted, failure_probability, "
             "risk_level, model_version, predicted_at) "
-            "VALUES (:index, :engine_id, :cycle, :rul, :failure_prob, "
+            "VALUES (:feature_id, :engine_id, :cycle, :rul, :failure_prob, "
             ":risk, :version, now())"
         )
 
@@ -428,7 +461,7 @@ def _predict(**context: dict) -> None:
             db.execute_insert_update(
                 insert_query,
                 {
-                    "index": idx,
+                    "feature_id": idx,
                     "engine_id": engine_id,
                     "cycle": cycle,
                     "rul": rul,
@@ -477,7 +510,6 @@ def _predict(**context: dict) -> None:
 predict = PythonOperator(
     task_id="predict",
     python_callable=_predict,
-    provide_context=True,
     dag=dag,
 )
 
@@ -625,7 +657,7 @@ def _compute_mae(db: DatabaseConnection) -> float:
         results = db.execute_query(
             "SELECT p.rul_predicted, ef.rul "
             "FROM predictions p "
-            "JOIN engineered_features ef ON p.index = ef.index "
+            "JOIN engineered_features ef ON p.feature_id = ef.id "
             "ORDER BY p.predicted_at DESC LIMIT 500"
         )
 
@@ -809,7 +841,6 @@ def _monitor(**context: dict) -> None:
 monitor = PythonOperator(
     task_id="monitor",
     python_callable=_monitor,
-    provide_context=True,
     dag=dag,
 )
 
@@ -831,7 +862,6 @@ def _check_retrain(**context: dict) -> str:
 check_retrain = BranchPythonOperator(
     task_id="check_retrain",
     python_callable=_check_retrain,
-    provide_context=True,
     dag=dag,
 )
 
@@ -888,7 +918,6 @@ def _retrain(**context: dict) -> None:
 retrain = PythonOperator(
     task_id="retrain",
     python_callable=_retrain,
-    provide_context=True,
     dag=dag,
 )
 
@@ -919,7 +948,6 @@ def _skip_retrain(**context: dict) -> None:
 skip_retrain = PythonOperator(
     task_id="skip_retrain",
     python_callable=_skip_retrain,
-    provide_context=True,
     dag=dag,
 )
 

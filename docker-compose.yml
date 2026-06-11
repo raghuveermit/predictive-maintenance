@@ -1,4 +1,3 @@
-
 # Build configuration (shared across services)
 x-airflow-common: &airflow-common
   build:
@@ -18,10 +17,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres-volume:/var/lib/postgresql/data
-    networks:
-      - pm-net
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "airflow"]
+      test: [ "CMD", "pg_isready", "-U", "airflow" ]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -37,10 +34,15 @@ services:
       - "5000:5000"
     volumes:
       - mlflow-artifacts:/mlflow
-    networks:
-      - pm-net
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/', timeout=2)"]
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request;
+            urllib.request.urlopen('http://localhost:5000/', timeout=2)",
+        ]
       interval: 5s
       timeout: 2s
       retries: 5
@@ -52,45 +54,23 @@ services:
   airflow-init:
     <<: *airflow-common
     container_name: pm-airflow-init
+    env_file: .env
     environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
-      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
-      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
       AIRFLOW_HOME: /opt/airflow
-    networks:
-      - pm-net
     depends_on:
       postgres:
         condition: service_healthy
-    command: bash -c "airflow db migrate && airflow users create --firstname admin --lastname admin --email admin@example.com --username airflow --password airflow --role Admin"
+    entrypoint: [ "/bin/bash", "-c" ]
+    command:
+      - airflow db migrate && airflow fab-db migrate || true
     restart: "no"
 
   airflow-webserver:
     <<: *airflow-common
     container_name: pm-airflow-webserver
+    env_file: .env
     environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
-      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
-      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
       AIRFLOW_HOME: /opt/airflow
-      MLFLOW_TRACKING_URI: http://mlflow:5000
-      DB_URL: ${DB_URL}
-      SUPABASE_DB_HOST: ${SUPABASE_DB_HOST}
-      SUPABASE_DB_USER: ${SUPABASE_DB_USER}
-      SUPABASE_DB_PASSWORD: ${SUPABASE_DB_PASSWORD}
-      SUPABASE_DB_NAME: ${SUPABASE_DB_NAME}
-      STREAM_BATCH_SIZE: ${STREAM_BATCH_SIZE}
-      STREAM_DATASET: ${STREAM_DATASET}
-      RUL_ALERT_THRESHOLD: ${RUL_ALERT_THRESHOLD}
-      FAILURE_PROB_THRESHOLD: ${FAILURE_PROB_THRESHOLD}
-      DRIFT_THRESHOLD: ${DRIFT_THRESHOLD}
-      DRIFT_N_WINDOWS: ${DRIFT_N_WINDOWS}
-      MAX_MODEL_VERSIONS: ${MAX_MODEL_VERSIONS}
-      OPTUNA_N_TRIALS: ${OPTUNA_N_TRIALS}
     ports:
       - "8080:8080"
     volumes:
@@ -99,8 +79,6 @@ services:
       - mlflow-artifacts:/opt/airflow/mlruns
       - ./ml:/opt/airflow/ml
       - ./data:/opt/airflow/data:ro
-    networks:
-      - pm-net
     depends_on:
       postgres:
         condition: service_healthy
@@ -108,40 +86,22 @@ services:
         condition: service_healthy
       airflow-init:
         condition: service_completed_successfully
-    command: webserver
+
+    command: api-server
 
   airflow-scheduler:
     <<: *airflow-common
     container_name: pm-airflow-scheduler
+    env_file: .env
     environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
-      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW__CORE__FERNET_KEY}
-      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW__WEBSERVER__SECRET_KEY}
       AIRFLOW_HOME: /opt/airflow
-      MLFLOW_TRACKING_URI: http://mlflow:5000
-      DB_URL: ${DB_URL}
-      SUPABASE_DB_HOST: ${SUPABASE_DB_HOST}
-      SUPABASE_DB_USER: ${SUPABASE_DB_USER}
-      SUPABASE_DB_PASSWORD: ${SUPABASE_DB_PASSWORD}
-      SUPABASE_DB_NAME: ${SUPABASE_DB_NAME}
-      STREAM_BATCH_SIZE: ${STREAM_BATCH_SIZE}
-      STREAM_DATASET: ${STREAM_DATASET}
-      RUL_ALERT_THRESHOLD: ${RUL_ALERT_THRESHOLD}
-      FAILURE_PROB_THRESHOLD: ${FAILURE_PROB_THRESHOLD}
-      DRIFT_THRESHOLD: ${DRIFT_THRESHOLD}
-      DRIFT_N_WINDOWS: ${DRIFT_N_WINDOWS}
-      MAX_MODEL_VERSIONS: ${MAX_MODEL_VERSIONS}
-      OPTUNA_N_TRIALS: ${OPTUNA_N_TRIALS}
     volumes:
       - ./airflow:/opt/airflow
       - ./dbt:/opt/airflow/dbt
       - mlflow-artifacts:/opt/airflow/mlruns
       - ./ml:/opt/airflow/ml
       - ./data:/opt/airflow/data:ro
-    networks:
-      - pm-net
+
     depends_on:
       postgres:
         condition: service_healthy
@@ -156,5 +116,7 @@ volumes:
   mlflow-artifacts:
 
 networks:
-  pm-net:
+  default:
     driver: bridge
+    driver_opts:
+      com.docker.network.enable_ipv6: "false"

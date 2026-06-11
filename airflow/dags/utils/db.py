@@ -16,13 +16,14 @@ class DatabaseConnection:
     _db_url: str | None = None
 
     def __init__(self, db_url: str) -> None:
-        """Initialize database connection.
+        """Initialize database connection and seed the class-level engine.
 
         Args:
             db_url: SQLAlchemy connection string.
         """
         self.db_url = db_url
-        self._engine = None
+        # Seed the class-level engine so all classmethods use this URL
+        DatabaseConnection.get_engine(db_url)
 
     @classmethod
     def get_engine(cls, db_url: str | None = None) -> Engine:
@@ -40,10 +41,7 @@ class DatabaseConnection:
 
         if cls._engine is None:
             if cls._db_url is None:
-                _, _, config = load_config()
-                from airflow.dags.utils.config import load_config as load
-
-                db_config, _, _ = load()
+                db_config, _, _ = load_config()
                 cls._db_url = db_config.db_url
 
             cls._engine = create_engine(
@@ -134,25 +132,22 @@ class DatabaseConnection:
         Returns:
             ModelVersion if exists, None otherwise.
         """
-        try:
-            results = cls.execute_query(
-                "SELECT version_tag, rul_pkl_path, failure_pkl_path, "
-                "mae, rmse, r2, is_active FROM model_versions "
-                "WHERE is_active = true ORDER BY trained_at DESC LIMIT 1"
+        results = cls.execute_query(
+            "SELECT version_tag, rul_pkl_path, failure_pkl_path, "
+            "mae, rmse, r2, is_active FROM model_versions "
+            "WHERE is_active = true ORDER BY trained_at DESC LIMIT 1"
+        )
+        if results:
+            row = results[0]
+            return ModelVersion(
+                version_tag=row[0],
+                rul_pkl_path=row[1],
+                failure_pkl_path=row[2],
+                mae=row[3],
+                rmse=row[4],
+                r2=row[5],
+                is_active=row[6],
             )
-            if results:
-                row = results[0]
-                return ModelVersion(
-                    version_tag=row[0],
-                    rul_pkl_path=row[1],
-                    failure_pkl_path=row[2],
-                    mae=row[3],
-                    rmse=row[4],
-                    r2=row[5],
-                    is_active=row[6],
-                )
-        except Exception:
-            pass
         return None
 
     @classmethod
