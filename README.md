@@ -186,26 +186,3 @@ Ensure `pm-postgres` is healthy: `docker-compose logs postgres`
 ### Docker build issues
 Clean rebuild: `docker-compose down && docker-compose build --no-cache && docker-compose up`
 
----
-
-## Contributing
-
-1. Create a feature branch: `git checkout -b feature/your-feature`
-2. Make changes and test locally
-3. Commit: `git commit -m "feat: description"`
-4. Push: `git push origin feature/your-feature`
-5. Create a Pull Request
-
----
-
-## License
-
-MIT License — see LICENSE file
-
----
-
-## Support
-
-- **Issues**: Create a GitHub Issue
-- **Docs**: See `other/context/` for comprehensive specs
-- **Questions**: Check existing issues or discussions
